@@ -1,10 +1,13 @@
 package com.salesmanager.shop.application.config;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.actuate.autoconfigure.security.servlet.EndpointRequest;
+import org.springframework.boot.actuate.health.HealthEndpoint;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.config.annotation.authentication.builders.AuthenticationManagerBuilder;
@@ -16,6 +19,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.www.BasicAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 
@@ -275,6 +279,36 @@ public class MultipleEntryPointsSecurityConfig {
 
 	}
 	**/
+
+	/**
+	 * actuator - health (without details) is public, every other exposed endpoint requires an admin token
+	 */
+	@Configuration
+	@Order(4)
+	public static class ActuatorConfigurationAdapter extends WebSecurityConfigurerAdapter {
+
+		@Autowired
+		private AuthenticationTokenFilter authenticationTokenFilter;
+
+		public ActuatorConfigurationAdapter() {
+			super();
+		}
+
+		@Override
+		protected void configure(HttpSecurity http) throws Exception {
+			http
+					.requestMatcher(EndpointRequest.toAnyEndpoint())
+					.authorizeRequests()
+					.requestMatchers(EndpointRequest.to(HealthEndpoint.class)).permitAll()
+					.anyRequest().hasRole("AUTH")
+					.and()
+					.exceptionHandling().authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
+					.and()
+					.addFilterAfter(authenticationTokenFilter, BasicAuthenticationFilter.class)
+					.csrf().disable();
+		}
+
+	}
 
 	/**
 	 * api - private

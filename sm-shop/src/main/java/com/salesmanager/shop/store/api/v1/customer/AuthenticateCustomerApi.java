@@ -139,7 +139,7 @@ public class AuthenticateCustomerApi {
 
             // Reload password post-security so we can generate token
             final JWTUser userDetails = (JWTUser)jwtCustomerDetailsService.loadUserByUsername(customer.getUserName());
-            final String token = jwtTokenUtil.generateToken(userDetails);
+            final String token = jwtTokenUtil.generateToken(userDetails, JWTTokenUtil.AUDIENCE_CUSTOMER);
 
             // Return the token
             return ResponseEntity.ok(new AuthenticationResponse(customer.getId(),token));
@@ -189,7 +189,7 @@ public class AuthenticateCustomerApi {
         // todo create one for social
         final JWTUser userDetails = (JWTUser)jwtCustomerDetailsService.loadUserByUsername(authenticationRequest.getUsername());
         
-        final String token = jwtTokenUtil.generateToken(userDetails);
+        final String token = jwtTokenUtil.generateToken(userDetails, JWTTokenUtil.AUDIENCE_CUSTOMER);
 
         // Return the token
         return ResponseEntity.ok(new AuthenticationResponse(userDetails.getId(),token));
@@ -202,7 +202,7 @@ public class AuthenticateCustomerApi {
         String username = jwtTokenUtil.getUsernameFromToken(token);
         JWTUser user = (JWTUser) jwtCustomerDetailsService.loadUserByUsername(username);
 
-        if (jwtTokenUtil.canTokenBeRefreshed(token, user.getLastPasswordResetDate())) {
+        if (jwtTokenUtil.canTokenBeRefreshed(token, user.getLastPasswordResetDate(), JWTTokenUtil.AUDIENCE_CUSTOMER)) {
             String refreshedToken = jwtTokenUtil.refreshToken(token);
             return ResponseEntity.ok(new AuthenticationResponse(user.getId(),refreshedToken));
         } else {

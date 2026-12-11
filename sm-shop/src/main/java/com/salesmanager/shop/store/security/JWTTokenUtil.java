@@ -1,11 +1,16 @@
 package com.salesmanager.shop.store.security;
 
 import java.io.Serializable;
+import java.util.Arrays;
+import java.util.Base64;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+
+import javax.annotation.PostConstruct;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -46,12 +51,38 @@ public class JWTTokenUtil implements Serializable {
 	    static final String AUDIENCE_MOBILE = "mobile";
 	    static final String AUDIENCE_TABLET = "tablet";
 
+	    public static final String AUDIENCE_ADMIN = "shopizer-admin";
+	    public static final String AUDIENCE_CUSTOMER = "shopizer-customer";
 
-	    @Value("${jwt.secret}")
+	    static final int MIN_SECRET_BYTES = 64;
+	    static final List<String> PLACEHOLDER_SECRETS = Arrays.asList("token_goes_here", "asecret", "secret", "changeme");
+
+	    @Value("${jwt.secret:}")
 	    private String secret;
+
+	    private byte[] signingKey;
 
 	    @Value("${jwt.expiration}")
 	    private Long expiration;
+
+	    @PostConstruct
+	    void validateSecret() {
+	        if (secret == null || secret.trim().isEmpty() || secret.contains("${")
+	                || PLACEHOLDER_SECRETS.contains(secret.trim().toLowerCase())) {
+	            throw new IllegalStateException("JWT signing secret is not configured. Set the JWT_SECRET environment variable "
+	                    + "(or jwt.secret from a secret store) to a base64 encoded random key of at least " + MIN_SECRET_BYTES + " bytes");
+	        }
+	        byte[] key;
+	        try {
+	            key = Base64.getDecoder().decode(secret.trim());
+	        } catch (IllegalArgumentException e) {
+	            throw new IllegalStateException("JWT signing secret must be a base64 encoded key", e);
+	        }
+	        if (key.length < MIN_SECRET_BYTES) {
+	            throw new IllegalStateException("JWT signing secret must decode to at least " + MIN_SECRET_BYTES + " bytes for HS512");
+	        }
+	        signingKey = key;
+	    }
 
 	    public String getUsernameFromToken(String token) {
 	        return getClaimFromToken(token, Claims::getSubject);
@@ -76,7 +107,7 @@ public class JWTTokenUtil implements Serializable {
 
 	    private Claims getAllClaimsFromToken(String token) {
 	        return Jwts.parser()
-	                .setSigningKey(secret)
+	                .setSigningKey(signingKey)
 	                .parseClaimsJws(token)
 	                .getBody();
 	    }
@@ -107,18 +138,14 @@ public class JWTTokenUtil implements Serializable {
 	      return cal.getTime();
 	    }
 
-	    private String generateAudience() {
-	        return AUDIENCE_API;
-	    }
-
 	    private Boolean ignoreTokenExpiration(String token) {
 	        String audience = getAudienceFromToken(token);
 	        return (AUDIENCE_TABLET.equals(audience) || AUDIENCE_MOBILE.equals(audience));
 	    }
 
-	    public String generateToken(UserDetails userDetails) {
+	    public String generateToken(UserDetails userDetails, String audience) {
 	        Map<String, Object> claims = new HashMap<>();
-	        return doGenerateToken(claims, userDetails.getUsername(), generateAudience());
+	        return doGenerateToken(claims, userDetails.getUsername(), audience);
 	    }
 
 	    private String doGenerateToken(Map<String, Object> claims, String subject, String audience) {
@@ -133,11 +160,11 @@ public class JWTTokenUtil implements Serializable {
 	                .setAudience(audience)
 	                .setIssuedAt(createdDate)
 	                .setExpiration(expirationDate)
-	                .signWith(SignatureAlgorithm.HS512, secret)
+	                .signWith(SignatureAlgorithm.HS512, signingKey)
 	                .compact();
 	    }
 	    
-        public Boolean canTokenBeRefreshedWithGrace(String token, Date lastPasswordReset) {
+        public Boolean canTokenBeRefreshedWithGrace(String token, Date lastPasswordReset, String audience) {
           final Date created = getIssuedAtDateFromToken(token);
           boolean t = isCreatedBeforeLastPasswordResetWithGrace(created, lastPasswordReset);
           boolean u = isTokenExpiredWithGrace(token);
@@ -147,12 +174,13 @@ public class JWTTokenUtil implements Serializable {
                   && (!isTokenExpiredWithGrace(token) || ignoreTokenExpiration(token)));
           //return !isCreatedBeforeLastPasswordResetWithGrace(created, lastPasswordReset)
           //        && (!isTokenExpired(token) || ignoreTokenExpiration(token));
-          return true;
+          return audience.equals(getAudienceFromToken(token));
         }	    
 
-	    public Boolean canTokenBeRefreshed(String token, Date lastPasswordReset) {
+	    public Boolean canTokenBeRefreshed(String token, Date lastPasswordReset, String audience) {
 	        final Date created = getIssuedAtDateFromToken(token);
-	        return !isCreatedBeforeLastPasswordReset(created, lastPasswordReset)
+	        return audience.equals(getAudienceFromToken(token))
+	                && !isCreatedBeforeLastPasswordReset(created, lastPasswordReset)
 	                && (!isTokenExpired(token) || ignoreTokenExpiration(token));
 	    }
 
@@ -166,11 +194,11 @@ public class JWTTokenUtil implements Serializable {
 
 	        return Jwts.builder()
 	                .setClaims(claims)
-	                .signWith(SignatureAlgorithm.HS512, secret)
+	                .signWith(SignatureAlgorithm.HS512, signingKey)
 	                .compact();
 	    }
 
-	    public Boolean validateToken(String token, UserDetails userDetails) {
+	    public Boolean validateToken(String token, UserDetails userDetails, String audience) {
 	        JWTUser user = (JWTUser) userDetails;
 	        final String username = getUsernameFromToken(token);
 	        final Date created = getIssuedAtDateFromToken(token);
@@ -183,6 +211,7 @@ public class JWTTokenUtil implements Serializable {
 	        return (
 
 	        		usernameEquals && !isTokenExpired && !isTokenCreatedBeforeLastPasswordReset
+	        		&& audience.equals(getAudienceFromToken(token))
 	        );
 	    }
 
