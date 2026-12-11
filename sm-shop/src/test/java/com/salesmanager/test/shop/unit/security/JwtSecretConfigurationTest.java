@@ -7,6 +7,7 @@ import java.util.Base64;
 
 import org.junit.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.core.env.StandardEnvironment;
 
 import com.salesmanager.shop.store.security.JWTTokenUtil;
 
@@ -22,6 +23,21 @@ public class JwtSecretConfigurationTest {
         new SecureRandom().nextBytes(key);
         contextRunner.withPropertyValues("jwt.secret=" + Base64.getEncoder().encodeToString(key))
                 .run(context -> assertThat(context).hasSingleBean(JWTTokenUtil.class));
+    }
+
+    @Test
+    public void failsToStartWithoutConfiguredKey() {
+        contextRunner.withInitializer(context -> {
+            context.getEnvironment().getPropertySources()
+                    .remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
+            context.getEnvironment().getPropertySources()
+                    .remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
+            assertThat(context.getEnvironment().getProperty("jwt.secret")).isNull();
+        }).run(context -> {
+            assertThat(context.getStartupFailure())
+                    .hasRootCauseInstanceOf(IllegalStateException.class)
+                    .hasStackTraceContaining("JWT signing secret is not configured");
+        });
     }
 
     @Test
