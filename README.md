@@ -87,6 +87,7 @@ From the command line:
 	$ cd shopizer
 	$ mvnw clean install
 	$ cd sm-shop
+	$ export JWT_SECRET=$(openssl rand -base64 64 | tr -d '\n')
 	$ mvnw spring-boot:run
 
 2. Shopizer admin
