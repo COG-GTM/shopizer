@@ -26,6 +26,7 @@ import com.salesmanager.core.business.services.system.MerchantConfigurationServi
 import com.salesmanager.core.business.utils.CoreConfiguration;
 import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.core.model.system.MerchantConfiguration;
+import com.salesmanager.shop.model.order.ReadableOrderTotalSummary;
 import com.salesmanager.test.shop.common.ServicesTestSupport;
 
 @RunWith(SpringRunner.class)
@@ -117,8 +118,12 @@ public class ApiJourneyTest extends ServicesTestSupport {
         JsonNode cart = request(HttpMethod.POST, "/api/v1/cart", HttpHeaders.EMPTY,
                 Map.of("product", sku, "quantity", 1), CREATED);
         String code = cart.path("code").asText();
-        String total = publicGet("/api/v1/cart/" + code + "/total").path("total").asText();
-        String amount = total.replaceAll("[^0-9.,]", "");
+        ResponseEntity<ReadableOrderTotalSummary> total = testRestTemplate.getForEntity(
+                "/api/v1/cart/" + code + "/total", ReadableOrderTotalSummary.class);
+        assertEquals(OK, total.getStatusCode());
+        String amount = total.getBody().getTotals().stream()
+                .filter(line -> Constants.OT_TOTAL_MODULE_CODE.equals(line.getModule()))
+                .findFirst().orElseThrow().getValue().toPlainString();
         JsonNode confirmation;
         Object previous = coreConfiguration.getProperties().setProperty("ORDER_EMAIL_API", "false");
         try {
