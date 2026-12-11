@@ -12,7 +12,9 @@ import java.util.function.Function;
 
 import javax.annotation.PostConstruct;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 
@@ -57,7 +59,9 @@ public class JWTTokenUtil implements Serializable {
 	    static final int MIN_SECRET_BYTES = 64;
 	    static final List<String> PLACEHOLDER_SECRETS = Arrays.asList("token_goes_here", "asecret", "secret", "changeme");
 
-	    @Value("${jwt.secret:}")
+	    @Autowired(required = false)
+	    private transient Environment environment;
+
 	    private String secret;
 
 	    private byte[] signingKey;
@@ -67,6 +71,9 @@ public class JWTTokenUtil implements Serializable {
 
 	    @PostConstruct
 	    void validateSecret() {
+	        if (environment != null) {
+	            secret = environment.getProperty("jwt.secret");
+	        }
 	        if (secret == null || secret.trim().isEmpty() || secret.contains("${")
 	                || PLACEHOLDER_SECRETS.contains(secret.trim().toLowerCase())) {
 	            throw new IllegalStateException("JWT signing secret is not configured. Set the JWT_SECRET environment variable "
