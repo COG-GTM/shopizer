@@ -252,6 +252,19 @@ public class StoreOwnershipIntegrationTest extends ServicesTestSupport {
 		assertThat(after.getDescription().getName(), not("hijacked"));
 	}
 
+	/** PUT /api/v1/private/product/{id} for a product that does not exist must be a 404, not a 500. */
+	@Test
+	public void updateMissingProductIsNotFound() {
+		ReadableProduct existing = sampleProduct(unique("pm"));
+		PersistableProduct missing = renamed(existing, "missing");
+		missing.setId(987654321L);
+
+		ResponseEntity<String> response = testRestTemplate.exchange(
+				"/api/v1/private/product/987654321?store=" + Constants.DEFAULT_STORE, HttpMethod.PUT,
+				new HttpEntity<>(missing, getHeader()), String.class);
+		assertThat(response.getStatusCode(), is(HttpStatus.NOT_FOUND));
+	}
+
 	/** PUT /api/v1/private/product/{id} with a different body id must stop before saving. */
 	@Test
 	public void updateProductWithMismatchedIdsDoesNotSave() {

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import javax.inject.Inject;
+import javax.persistence.EntityNotFoundException;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Validate;
@@ -95,7 +96,13 @@ public class ProductCommonFacadeImpl implements ProductCommonFacade {
 		Product target = null;
 		if (product.getId() != null && product.getId().longValue() > 0) {
 			target = productService.getById(product.getId());
-			if (target == null || target.getMerchantStore().getId().intValue() != store.getId().intValue()) {
+			boolean ownedByStore;
+			try {
+				ownedByStore = target != null && target.getMerchantStore().getId().intValue() == store.getId().intValue();
+			} catch (EntityNotFoundException e) {
+				ownedByStore = false;
+			}
+			if (!ownedByStore) {
 				throw new ResourceNotFoundException("Product [" + product.getId() + "] not found for store [" + store.getCode() + "]");
 			}
 		} else {
