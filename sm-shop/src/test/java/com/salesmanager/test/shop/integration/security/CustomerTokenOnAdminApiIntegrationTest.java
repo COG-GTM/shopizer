@@ -36,25 +36,7 @@ public class CustomerTokenOnAdminApiIntegrationTest extends ServicesTestSupport 
 
 	@Test
 	public void customerTokenRejectedOnPrivateApi() {
-		final PersistableCustomer customer = new PersistableCustomer();
-		customer.setEmailAddress(ADMIN_USER_NAME);
-		customer.setPassword(CUSTOMER_PASSWORD);
-		customer.setGender(CustomerGender.M.name());
-		customer.setLanguage("en");
-		final Address billing = new Address();
-		billing.setFirstName("customer");
-		billing.setLastName("customer");
-		billing.setCountry("BE");
-		customer.setBilling(billing);
-		customer.setStoreCode(Constants.DEFAULT_STORE);
-		testRestTemplate.postForEntity("/api/v1/customer/register", new HttpEntity<>(customer, getHeader()), String.class);
-
-		final ResponseEntity<AuthenticationResponse> login = testRestTemplate.postForEntity("/api/v1/customer/login",
-				new HttpEntity<>(new AuthenticationRequest(ADMIN_USER_NAME, CUSTOMER_PASSWORD)), AuthenticationResponse.class);
-		assertEquals(HttpStatus.OK, login.getStatusCode());
-
-		final HttpHeaders customerHeaders = new HttpHeaders();
-		customerHeaders.add("Authorization", "Bearer " + login.getBody().getToken());
+		final HttpHeaders customerHeaders = customerHeaders(ADMIN_USER_NAME);
 
 		final ResponseEntity<String> adminCall = testRestTemplate.exchange("/api/v1/private/users",
 				HttpMethod.GET, new HttpEntity<>(customerHeaders), String.class);
@@ -73,6 +55,39 @@ public class CustomerTokenOnAdminApiIntegrationTest extends ServicesTestSupport 
 		final ResponseEntity<String> adminActuatorCall = testRestTemplate.exchange("/actuator",
 				HttpMethod.GET, new HttpEntity<>(getHeader()), String.class);
 		assertEquals(HttpStatus.OK, adminActuatorCall.getStatusCode());
+	}
+
+	@Test
+	public void adminRefreshDoesNotRevealAdministratorsToCustomerTokens() {
+		final ResponseEntity<String> adminSubject = testRestTemplate.exchange("/api/v1/auth/refresh",
+				HttpMethod.GET, new HttpEntity<>(customerHeaders(ADMIN_USER_NAME)), String.class);
+		final ResponseEntity<String> customerSubject = testRestTemplate.exchange("/api/v1/auth/refresh",
+				HttpMethod.GET, new HttpEntity<>(customerHeaders("refresh.customer@example.com")), String.class);
+		assertEquals(HttpStatus.BAD_REQUEST, adminSubject.getStatusCode());
+		assertEquals(HttpStatus.BAD_REQUEST, customerSubject.getStatusCode());
+	}
+
+	private HttpHeaders customerHeaders(final String userName) {
+		final PersistableCustomer customer = new PersistableCustomer();
+		customer.setEmailAddress(userName);
+		customer.setPassword(CUSTOMER_PASSWORD);
+		customer.setGender(CustomerGender.M.name());
+		customer.setLanguage("en");
+		final Address billing = new Address();
+		billing.setFirstName("customer");
+		billing.setLastName("customer");
+		billing.setCountry("BE");
+		customer.setBilling(billing);
+		customer.setStoreCode(Constants.DEFAULT_STORE);
+		testRestTemplate.postForEntity("/api/v1/customer/register", new HttpEntity<>(customer, getHeader()), String.class);
+
+		final ResponseEntity<AuthenticationResponse> login = testRestTemplate.postForEntity("/api/v1/customer/login",
+				new HttpEntity<>(new AuthenticationRequest(userName, CUSTOMER_PASSWORD)), AuthenticationResponse.class);
+		assertEquals(HttpStatus.OK, login.getStatusCode());
+
+		final HttpHeaders headers = new HttpHeaders();
+		headers.add("Authorization", "Bearer " + login.getBody().getToken());
+		return headers;
 	}
 
 }

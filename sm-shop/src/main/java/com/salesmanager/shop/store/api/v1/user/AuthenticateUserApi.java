@@ -112,6 +112,9 @@ public class AuthenticateUserApi {
           token = token.substring("Bearer ".length(),token.length());
         }
         
+        if (!JWTTokenUtil.AUDIENCE_ADMIN.equals(jwtTokenUtil.getAudienceFromToken(token))) {
+            return ResponseEntity.badRequest().body(null);
+        }
         String username = jwtTokenUtil.getUsernameFromToken(token);
         JWTUser user = (JWTUser) jwtAdminDetailsService.loadUserByUsername(username);
 

@@ -199,6 +199,9 @@ public class AuthenticateCustomerApi {
     public ResponseEntity<?> refreshToken(HttpServletRequest request) {
         String token = request.getHeader(tokenHeader);
 
+        if (!JWTTokenUtil.AUDIENCE_CUSTOMER.equals(jwtTokenUtil.getAudienceFromToken(token))) {
+            return ResponseEntity.badRequest().body(null);
+        }
         String username = jwtTokenUtil.getUsernameFromToken(token);
         JWTUser user = (JWTUser) jwtCustomerDetailsService.loadUserByUsername(username);
 
