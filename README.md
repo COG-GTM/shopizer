@@ -38,10 +38,11 @@ Headless demo Available soon
 From the command line:
 
 ```
-docker run -e "JWT_SECRET=$(openssl rand -base64 64 | tr -d '\n')" -p 8080:8080 shopizerecomm/shopizer:latest
+export JWT_SECRET=$(openssl rand -base64 64 | tr -d '\n')
+docker run -e JWT_SECRET -p 8080:8080 shopizerecomm/shopizer:latest
 ```
 
-⋅⋅⋅ JWT_SECRET (base64, at least 64 random bytes) is required; the backend refuses to start without it.
+⋅⋅⋅ JWT_SECRET (base64, at least 64 random bytes) is required; the backend refuses to start without it. `-e JWT_SECRET` passes it from the environment so the key is not in the docker command line.
        
 2. Run the administration tool
 
