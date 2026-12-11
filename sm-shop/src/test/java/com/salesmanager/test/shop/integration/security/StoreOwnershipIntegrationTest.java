@@ -191,6 +191,34 @@ public class StoreOwnershipIntegrationTest extends ServicesTestSupport {
 		assertEquals(victim.getId(), login.getBody().getId());
 	}
 
+	/** PUT /api/v1/private/customer/{id} must not update a customer of another store. */
+	@Test
+	public void adminUpdateOfAnotherStoreCustomerIsNotFound() {
+		String victimEmail = unique("owned") + "@test.com";
+		AuthenticationResponse victim = register(victimEmail, "Owned", "Account", null);
+		String otherStore = createStore();
+
+		PersistableCustomer update = new PersistableCustomer();
+		update.setEmailAddress(victimEmail);
+		update.setPassword("changed123");
+		update.setLanguage("en");
+		Address billing = new Address();
+		billing.setFirstName("Owned");
+		billing.setLastName("Account");
+		billing.setCountry("CA");
+		update.setBilling(billing);
+		ResponseEntity<String> response = testRestTemplate.exchange(
+				"/api/v1/private/customer/" + victim.getId() + "?store=" + otherStore, HttpMethod.PUT,
+				new HttpEntity<>(update, getHeader()), String.class);
+		assertThat(response.getStatusCode(), is(HttpStatus.NOT_FOUND));
+
+		ResponseEntity<AuthenticationResponse> login = testRestTemplate.postForEntity("/api/v1/customer/login",
+				new HttpEntity<>(new com.salesmanager.shop.store.security.AuthenticationRequest(victimEmail,
+						"clear123")),
+				AuthenticationResponse.class);
+		assertThat(login.getStatusCode(), is(HttpStatus.OK));
+	}
+
 	/** Anonymous checkout builds its customer with CustomerPopulator on a new entity: a body id must be ignored. */
 	@Test
 	public void customerPopulatorIgnoresBodyIdOnNewCustomer() throws Exception {
