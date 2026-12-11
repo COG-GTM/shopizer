@@ -697,6 +697,9 @@ public class CustomerFacadeImpl implements CustomerFacade {
     }
 
     Customer cust = customerService.getById(customer.getId());
+    if (cust == null || cust.getMerchantStore().getId().intValue() != store.getId().intValue()) {
+      throw new ResourceNotFoundException("No Customer found for ID : " + customer.getId());
+    }
 
     try{
       customerPopulator.populate(customer, cust, store, store.getDefaultLanguage());

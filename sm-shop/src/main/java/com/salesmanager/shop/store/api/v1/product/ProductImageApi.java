@@ -9,8 +9,6 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import javax.inject.Inject;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
 import javax.validation.Valid;
 
 import org.apache.commons.collections4.CollectionUtils;
@@ -147,26 +145,23 @@ public class ProductImageApi {
 	}
 
 	@ResponseStatus(HttpStatus.OK)
-	@RequestMapping(value = { "/private/product/image/{id}",
-			"/auth/product/images/{id}" }, method = RequestMethod.DELETE)
-	public void deleteImage(@PathVariable Long id, HttpServletRequest request, HttpServletResponse response)
-			throws Exception {
+	@RequestMapping(value = { "/private/product/image/{id}" }, method = RequestMethod.DELETE)
+	@ApiImplicitParams({ @ApiImplicitParam(name = "store", dataType = "String", defaultValue = "DEFAULT") })
+	public void deleteImage(@PathVariable Long id, @ApiIgnore MerchantStore merchantStore) {
+
+		ProductImage productImage = productImageService.getById(id);
+
+		if (productImage == null || productImage.getProduct() == null
+				|| productImage.getProduct().getMerchantStore().getId().intValue() != merchantStore.getId().intValue()) {
+			throw new ResourceNotFoundException(
+					"ProductImage [" + id + "] not found for merchant [" + merchantStore.getCode() + "]");
+		}
 
 		try {
-			ProductImage productImage = productImageService.getById(id);
-
-			if (productImage != null) {
-				productImageService.delete(productImage);
-			} else {
-				response.sendError(404, "No ProductImage found for ID : " + id);
-			}
-
-		} catch (Exception e) {
+			productImageService.delete(productImage);
+		} catch (ServiceException e) {
 			LOGGER.error("Error while deleting ProductImage", e);
-			try {
-				response.sendError(503, "Error while deleting ProductImage " + e.getMessage());
-			} catch (Exception ignore) {
-			}
+			throw new ServiceRuntimeException("ProductImage [" + id + "] cannot be deleted", e);
 		}
 	}
 

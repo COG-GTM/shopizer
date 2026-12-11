@@ -2,15 +2,17 @@ package com.salesmanager.shop.populator.catalog;
 
 import java.util.Set;
 
+import org.apache.commons.lang3.StringUtils;
+
 import com.salesmanager.core.business.exception.ConversionException;
 import com.salesmanager.core.business.utils.AbstractDataPopulator;
 import com.salesmanager.core.model.catalog.product.review.ProductReview;
 import com.salesmanager.core.model.catalog.product.review.ProductReviewDescription;
+import com.salesmanager.core.model.customer.Customer;
 import com.salesmanager.core.model.merchant.MerchantStore;
 import com.salesmanager.core.model.reference.language.Language;
 import com.salesmanager.shop.model.catalog.product.ReadableProductReview;
-import com.salesmanager.shop.model.customer.ReadableCustomer;
-import com.salesmanager.shop.populator.customer.ReadableCustomerPopulator;
+import com.salesmanager.shop.model.catalog.product.ReadableProductReviewer;
 import com.salesmanager.shop.utils.DateUtil;
 
 public class ReadableProductReviewPopulator extends
@@ -23,13 +25,21 @@ public class ReadableProductReviewPopulator extends
 
 		
 		try {
-			ReadableCustomerPopulator populator = new ReadableCustomerPopulator();
-			ReadableCustomer customer = new ReadableCustomer();
-			populator.populate(source.getCustomer(), customer, store, language);
+			ReadableProductReviewer reviewer = new ReadableProductReviewer();
+			Customer customer = source.getCustomer();
+			if (customer != null) {
+				reviewer.setId(customer.getId());
+				if (customer.getBilling() != null) {
+					String firstName = StringUtils.trimToEmpty(customer.getBilling().getFirstName());
+					String lastName = StringUtils.trimToEmpty(customer.getBilling().getLastName());
+					String displayName = lastName.isEmpty() ? firstName : (firstName + " " + lastName.charAt(0) + ".").trim();
+					reviewer.setDisplayName(StringUtils.trimToNull(displayName));
+				}
+			}
 
 			target.setId(source.getId());
 			target.setDate(DateUtil.formatDate(source.getReviewDate()));
-			target.setCustomer(customer);
+			target.setCustomer(reviewer);
 			target.setRating(source.getReviewRating());
 			target.setProductId(source.getProduct().getId());
 			
