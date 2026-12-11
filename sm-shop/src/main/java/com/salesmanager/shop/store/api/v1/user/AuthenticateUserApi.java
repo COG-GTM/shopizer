@@ -97,7 +97,7 @@ public class AuthenticateUserApi {
         // Reload password post-security so we can generate token
         final JWTUser userDetails = (JWTUser)jwtAdminDetailsService.loadUserByUsername(authenticationRequest.getUsername());
         
-        final String token = jwtTokenUtil.generateToken(userDetails);
+        final String token = jwtTokenUtil.generateToken(userDetails, JWTTokenUtil.AUDIENCE_ADMIN);
 
         // Return the token
         return ResponseEntity.ok(new AuthenticationResponse(userDetails.getId(),token));
@@ -112,10 +112,13 @@ public class AuthenticateUserApi {
           token = token.substring("Bearer ".length(),token.length());
         }
         
+        if (!JWTTokenUtil.AUDIENCE_ADMIN.equals(jwtTokenUtil.getAudienceFromToken(token))) {
+            return ResponseEntity.badRequest().body(null);
+        }
         String username = jwtTokenUtil.getUsernameFromToken(token);
         JWTUser user = (JWTUser) jwtAdminDetailsService.loadUserByUsername(username);
 
-        if (jwtTokenUtil.canTokenBeRefreshedWithGrace(token, user.getLastPasswordResetDate())) {
+        if (jwtTokenUtil.canTokenBeRefreshedWithGrace(token, user.getLastPasswordResetDate(), JWTTokenUtil.AUDIENCE_ADMIN)) {
             String refreshedToken = jwtTokenUtil.refreshToken(token);
             return ResponseEntity.ok(new AuthenticationResponse(user.getId(),refreshedToken));
         } else {
