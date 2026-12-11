@@ -58,10 +58,7 @@ public class CustomerPopulator extends
 			MerchantStore store, Language language) throws ConversionException {
 
 		try {
-			
-			if(source.getId() !=null && source.getId()>0){
-			    target.setId( source.getId() );
-			}
+
 
 			if(!StringUtils.isBlank(source.getPassword())) {
 			  target.setPassword(passwordEncoder.encode(source.getPassword()));
