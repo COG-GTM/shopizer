@@ -20,7 +20,12 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.junit4.SpringRunner;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.salesmanager.core.business.constants.Constants;
+import com.salesmanager.core.business.services.merchant.MerchantStoreService;
+import com.salesmanager.core.business.services.system.MerchantConfigurationService;
 import com.salesmanager.core.business.utils.CoreConfiguration;
+import com.salesmanager.core.model.merchant.MerchantStore;
+import com.salesmanager.core.model.system.MerchantConfiguration;
 import com.salesmanager.test.shop.common.ServicesTestSupport;
 
 @RunWith(SpringRunner.class)
@@ -28,6 +33,12 @@ public class ApiJourneyTest extends ServicesTestSupport {
 
     @Autowired
     private CoreConfiguration coreConfiguration;
+
+    @Autowired
+    private MerchantStoreService merchantStoreService;
+
+    @Autowired
+    private MerchantConfigurationService merchantConfigurationService;
 
     @Test
     public void adminSignsInAndReadsStoreAdministration() {
@@ -75,7 +86,26 @@ public class ApiJourneyTest extends ServicesTestSupport {
     }
 
     @Test
-    public void signedInShopperCanPlaceAndReadBackAnOrder() {
+    public void signedInShopperCanPlaceAndReadBackAnOrder() throws Exception {
+        MerchantStore store = merchantStoreService.getByCode(Constants.DEFAULT_STORE);
+        MerchantConfiguration previous = merchantConfigurationService.getMerchantConfiguration(
+                Constants.PAYMENT_MODULES, store);
+        try {
+            placeAndReadBackAnOrder();
+        } finally {
+            if (previous != null) {
+                merchantConfigurationService.saveOrUpdate(previous);
+            } else {
+                MerchantConfiguration created = merchantConfigurationService.getMerchantConfiguration(
+                        Constants.PAYMENT_MODULES, store);
+                if (created != null) {
+                    merchantConfigurationService.delete(created);
+                }
+            }
+        }
+    }
+
+    private void placeAndReadBackAnOrder() {
         String sku = "uat-" + UUID.randomUUID();
         sampleProduct(sku);
         HttpHeaders customer = bearer(token(register(UUID.randomUUID() + "@example.test")));
