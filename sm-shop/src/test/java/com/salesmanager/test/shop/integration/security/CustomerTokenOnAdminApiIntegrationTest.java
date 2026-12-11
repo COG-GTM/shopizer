@@ -69,6 +69,10 @@ public class CustomerTokenOnAdminApiIntegrationTest extends ServicesTestSupport 
 		final ResponseEntity<String> adminTokenCall = testRestTemplate.exchange("/api/v1/private/users",
 				HttpMethod.GET, new HttpEntity<>(getHeader()), String.class);
 		assertEquals(HttpStatus.OK, adminTokenCall.getStatusCode());
+
+		final ResponseEntity<String> adminActuatorCall = testRestTemplate.exchange("/actuator",
+				HttpMethod.GET, new HttpEntity<>(getHeader()), String.class);
+		assertEquals(HttpStatus.OK, adminActuatorCall.getStatusCode());
 	}
 
 }
