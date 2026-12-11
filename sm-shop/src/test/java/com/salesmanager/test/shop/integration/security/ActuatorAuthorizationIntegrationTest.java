@@ -6,14 +6,16 @@ import static org.junit.Assert.assertTrue;
 
 import java.sql.Connection;
 import java.util.Map;
+import java.util.Properties;
 import java.util.UUID;
 
+import javax.persistence.EntityManagerFactory;
 import javax.sql.DataSource;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.config.BeanPostProcessor;
+import org.springframework.beans.factory.config.PropertyPlaceholderConfigurer;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.context.ApplicationContextInitializer;
@@ -30,7 +32,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.salesmanager.shop.application.ShopApplication;
 import com.salesmanager.shop.store.security.AuthenticationResponse;
 import com.salesmanager.test.shop.common.ServicesTestSupport;
-import com.zaxxer.hikari.HikariDataSource;
 
 @RunWith(SpringRunner.class)
 @ContextConfiguration(initializers = ActuatorAuthorizationIntegrationTest.IsolateContext.class)
@@ -44,22 +45,24 @@ public class ActuatorAuthorizationIntegrationTest extends ServicesTestSupport {
     @Autowired
     private DataSource dataSource;
 
+    @Autowired
+    private EntityManagerFactory entityManagerFactory;
+
     public static class IsolateContext implements ApplicationContextInitializer<ConfigurableApplicationContext> {
         @Override
         public void initialize(ConfigurableApplicationContext context) {
             context.addBeanFactoryPostProcessor(factory -> {
                 factory.getBeanDefinition("springCacheManager")
                         .getPropertyValues().add("cacheManagerName", "actuator-security-test");
-                factory.addBeanPostProcessor(new BeanPostProcessor() {
-                    @Override
-                    public Object postProcessBeforeInitialization(Object bean, String beanName) {
-                        if ("dataSource".equals(beanName) && bean instanceof HikariDataSource) {
-                            ((HikariDataSource) bean).setJdbcUrl(DATABASE_URL
-                                    + ";AUTOCOMMIT=OFF;mv_store=false;INIT=CREATE SCHEMA IF NOT EXISTS SALESMANAGER");
-                        }
-                        return bean;
-                    }
-                });
+                Properties database = new Properties();
+                database.setProperty("db.jdbcUrl", DATABASE_URL
+                        + ";AUTOCOMMIT=OFF;mv_store=false;INIT=CREATE SCHEMA IF NOT EXISTS SALESMANAGER");
+                database.setProperty("db.driverClass", "org.h2.Driver");
+                database.setProperty("hibernate.dialect", "org.hibernate.dialect.H2Dialect");
+                for (String name : factory.getBeanNamesForType(PropertyPlaceholderConfigurer.class, true, false)) {
+                    factory.getBeanDefinition(name).getPropertyValues()
+                            .add("properties", database).add("localOverride", true);
+                }
             });
         }
     }
@@ -68,7 +71,9 @@ public class ActuatorAuthorizationIntegrationTest extends ServicesTestSupport {
     public void deliberatelyExposedInfoRequiresAdminAuthentication() throws Exception {
         try (Connection connection = dataSource.getConnection()) {
             assertEquals(DATABASE_URL, connection.getMetaData().getURL());
+            assertEquals("H2 JDBC Driver", connection.getMetaData().getDriverName());
         }
+        assertEquals("org.hibernate.dialect.H2Dialect", entityManagerFactory.getProperties().get("hibernate.dialect"));
         assertEquals(HttpStatus.UNAUTHORIZED,
                 testRestTemplate.getForEntity("/actuator/info", String.class).getStatusCode());
         ResponseEntity<AuthenticationResponse> registration = testRestTemplate.postForEntity(
